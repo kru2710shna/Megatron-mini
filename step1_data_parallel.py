@@ -20,10 +20,15 @@ LR = 1e-3
 
 
 def all_reduce_gradients(model, world):
-    for p in model.parameters():
-        if p.grad is not None:
-            dist.all_reduce(p.grad, op=dist.ReduceOp.SUM)
-            p.grad /= world
+    grads = [p.grad for p in model.parameters() if p.grad is not None]
+    flat = torch.cat([g.view(-1) for g in grads])   # 1. pack all 818,176 gradients into ONE tensor
+    dist.all_reduce(flat, op=dist.ReduceOp.SUM)      # 2. ONE all-reduce
+    flat /= world                                    # 3. average
+    i = 0
+    for g in grads:                                  # 4. unpack back into each gradient
+        n = g.numel()
+        g.copy_(flat[i:i + n].view_as(g))
+        i += n
 
 
 def check_correctness(rank, world, d):
