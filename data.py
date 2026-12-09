@@ -7,7 +7,7 @@ def load_data(path="input.txt"):
         text = f.read()
 
     # Get the characters
-    chars = sorted(text)
+    chars = sorted(set(text))
 
     # Create lookup tables
     stoi = {c: i for i, c in enumerate(chars)}

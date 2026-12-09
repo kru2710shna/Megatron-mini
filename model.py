@@ -157,7 +157,9 @@ class GPT(nn.Module):
     def forward(self, x, targets=None):
         B, T = x.shape
         pos = torch.arange(T, device=x.device)
-        x = self.drop(self.token_embed(x) + self.pos_embed(pos))  # token: # (32, 64) → (32, 64, 128) +  (64, 128)
+        x = self.drop(
+            self.token_embed(x) + self.pos_embed(pos)
+        )  # token: # (32, 64) → (32, 64, 128) +  (64, 128)
         for block in self.blocks:
             x = block(x)
         logits = self.head(self.ln_f(x))  # (B, T, vocab)
@@ -169,25 +171,26 @@ class GPT(nn.Module):
     @torch.no_grad()
     def generate(self, idx, max_new_tokens):
         for _ in range(max_new_tokens):
-            logits, _ = self(idx[:, -self.cfg.sequence_length:])
+            logits, _ = self(idx[:, -self.cfg.sequence_length :])
             probs = F.softmax(logits[:, -1, :], dim=-1)
             idx = torch.cat([idx, torch.multinomial(probs, 1)], dim=1)
         return idx
-    
-    
+
+
 def count_params(model):
     return sum(p.numel() for p in model.parameters())
+
 
 if __name__ == "__main__":
     cfg = GPTConfig()
     x = torch.randn(32, 64, cfg.h)
-    print("MLP      ", MLP(cfg)(x).shape)                   # (32, 64, 128)
-    print("Attention", CausalSelfAttention(cfg)(x).shape)   # (32, 64, 128)
-    print("Block    ", Block(cfg)(x).shape)                 # (32, 64, 128)
+    print("MLP      ", MLP(cfg)(x).shape)  # (32, 64, 128)
+    print("Attention", CausalSelfAttention(cfg)(x).shape)  # (32, 64, 128)
+    print("Block    ", Block(cfg)(x).shape)  # (32, 64, 128)
 
-    idx = torch.randint(0, cfg.vocab_size, (32, 64))         # token ids: 2D
+    idx = torch.randint(0, cfg.vocab_size, (32, 64))  # token ids: 2D
     targets = torch.randint(0, cfg.vocab_size, (32, 64))
     model = GPT(cfg)
     logits, loss = model(idx, targets)
     print("GPT      ", logits.shape, round(loss.item(), 2))  # (32, 64, 65), about 4.2
-    print("params   ", count_params(model))                 # 818176
+    print("params   ", count_params(model))  # 818176
